@@ -1,6 +1,7 @@
 @startuml DFD_Future_2.0_year
 
 top to bottom direction
+skinparam linetype polyline
 
 package "Медицинский домен" as clinic_domain {
     rectangle "Клиентский интерфейс оператора клиники" as operator_app
@@ -23,7 +24,7 @@ package "Платформенно-аналитический домен" as anal
     особенно сложных или комплексных отчётов
     end note
     rectangle "ETL/ELT для аналитики" as analytical_etl
-    rectangle "ETL/ELT для ML/AI" as ml_etl
+    rectangle "ETL для ML/AI" as ml_etl
     note right of analytical_etl
     Для формирования промежуточных
     представлений данных
@@ -35,17 +36,10 @@ package "Платформенно-аналитический домен" as anal
     }
 }
 
-package "Домен Финтех" as fintech_domain {
-    database "DWH/DataLake домена финтех" as fintech_dwh
-    queue "Шина данных домена финтех" as fintech_bus
-    rectangle "Сервисы финтех" as fintech_services
-}
-
-package "Фармацевтический домен" as farma_domain {
-    database "DWH/DataLake фармацевтический домена" as farma_dwh
-    queue "Шина данных\nфармацевтического домена" as farma_bus
-    rectangle "Сервисы фармацевтики" as farma_services
-
+package "Домен определенного\nбизнес-направления" as business_domain {
+    database "DWH/DataLake домена\nбизнес-направления" as domain_dwh
+    queue "Шина данных домена\nбизнес-направления" as domain_bus
+    rectangle "Сервисы\nбизнес-направления" as domain_services
 }
 
 package "домен ML/AI" as ml_domain {
@@ -53,32 +47,31 @@ package "домен ML/AI" as ml_domain {
     rectangle "Сервисы ML/AI" as ml_services
 }
 
+bi_user <--- bi
+bi_user <--- powerbi_legacy
+
+legacy_dwh -u--> powerbi_legacy : данные для\nунаследованных\nотчётов
 operator_app ---> legacy_dwh : медицинские\nданные и снимки
-legacy_dwh ---> powerbi_legacy : данные для унаследованных отчётов
 legacy_dwh ---> analytical_etl
 analytical_etl ---> analytical_dwh
 mpp_query <--- legacy_dwh
 mpp_query <--- analytical_dwh
 mpp_query <--- corporate_bus
 mpp_query <--- data_catalog : структура данных
-bi <-- mpp_query : данные отчётов
-bi <-- data_catalog : структура данных
+bi <--- mpp_query : данные отчётов
+bi <--- data_catalog : структура данных
 data_catalog <---> corporate_bus : структура данных\nв data mesh
 legacy_dwh <---> corporate_bus
 
-analytical_etl <--- fintech_dwh : финтех.данные, требуемые\nдля промежуточных представлений
-mpp_query <--- fintech_dwh : финтех.данные
-fintech_services <---> fintech_bus
-fintech_bus <---> fintech_dwh
-
-analytical_etl <--- farma_dwh : фармацевтические данные, требуемые\nдля промежуточных представлений
-mpp_query <--- farma_dwh : фармацевтические данные
-farma_services <---> farma_bus
-farma_bus <---> farma_dwh
+analytical_etl <--- domain_dwh : данные домена, требуемые\nдля промежуточных представлений\nв аналитическом DWH
+mpp_query <--- domain_dwh : данные домена
+domain_services <---> domain_bus
+domain_bus <---> corporate_bus
+domain_bus <---> domain_dwh
 
 ml_etl <--- legacy_dwh : медицинские данные\nдля обезличивания
-ml_etl ---> ml_datalake : обезличенные медицинское данные
+ml_etl <--- mpp_query : данные из витрин\nдли обезличивания
+ml_etl ---> ml_datalake : обезличенные\nмедицинское данные
 ml_services <---> ml_datalake
 
-bi_user <--- bi
-bi_user <--- powerbi_legacy
+@enduml
